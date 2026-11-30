@@ -51,6 +51,15 @@ export const ALBUM = { photos: [
 
 // The party that the fake API returns unless a test gives its own.
 export const PARTY = { families: [{ id: "other1", name: "The Lees", members: [{ type: "adult", look: "t-dad" }, { type: "dog", look: "t-dog" }], bubbles: ["Happy Hanukkah!", ""] }] };
+// A big party of 30 made-up families (oldest first, as the party API gives them), for the turns in the room (turns.js).
+// Sizes go 1 to 5 people. Only "Family 7" and "Family 22" bring a pet, so the pet rule shows.
+export const CROWD = { families: Array.from({ length: 30 }, (_, i) => {
+  const n = i + 1;
+  const size = 1 + (i % 5);
+  const members = Array.from({ length: size }, (_, k) => (k === 0 ? { type: "adult", look: "t-dad" } : { type: k % 2 ? "kid" : "adult", look: k % 2 ? "t-kid" : "t-mom" }));
+  if (n === 7 || n === 22) members[members.length - 1] = { type: "dog", look: "t-dog" };
+  return { id: `crowd${String(n).padStart(2, "0")}`, name: `Family ${n}`, members, bubbles: members.map(() => "") };
+}) };
 // A family that this browser signed up before.
 export const GARCIA = { id: "fam12345", token: "tok", name: "The Garcia Family", members: [{ type: "adult", look: "t-mom" }, { type: "kid", look: "t-kid" }], bubbles: ["", ""] };
 // The hosts by their sprite ids (hosts.js HOSTS) and names.

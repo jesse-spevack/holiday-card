@@ -35,6 +35,25 @@ The code map, the data rules, and the commands are in `AGENTS.md`.
 - Only US addresses: sign-up and a change both refuse an address outside the US with a host line.
 - Details and copy: "My family" and "Change address" in `docs/form.md`.
 
+## Families take turns in the room
+
+- The room holds at most 16 guest people at once, plus the 4 hosts. We expect 50 to 100 families, so families take turns.
+- Every 30 to 45 seconds, one family says "Bye!", walks out at the bottom of the room, and the next family walks in.
+  The order cycles through every family, so each one gets turns. The newest families go first.
+- Always in the room: the hosts, this browser's own family, and a family that the guest picked from "Who's here" (for 2 minutes).
+  A family that the guest tapped in the last 30 seconds does not leave.
+- A new sign-up walks in, and other families leave to make space. A new family from the party poll goes to the front of the queue.
+- While any family at the party has a pet, a pet stays in the room. The pets surprise and the counter do not change as families take turns.
+- The turns wait while a surprise covers the room (the album, the dreidel game).
+
+## Who's here
+
+- "Who's here · N" in the top bar (N is the number of families) opens a list in the dialog: the envelope name of each family, newest first.
+  A gold dot marks the families in the room now. The list never shows the household text or the people in a family.
+- A tap on a name brings that family in now (another family leaves if the room is full). The camera moves to it, and the gold arrow points at it.
+  If the family is in the room already, only the camera and the arrow move.
+- The list works on the form, before the sign-up, and in demo mode. The form keeps what the guest typed.
+
 ## Invite links
 
 - Jesse has the address of some friends already. `pnpm invite` makes one link for each friend and adds the friend's Sheet row at once,

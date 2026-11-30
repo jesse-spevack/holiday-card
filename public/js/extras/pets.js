@@ -166,8 +166,8 @@ export default {
     { host: "daughter", text: "Have you met the pets? They know tricks." },
     { host: "son", text: "Some pets here are not normal pets." },
   ],
-  // The pets hints need a pet at the party.
-  fits: ({ scene }) => scene.sprites.some(isPet),
+  // The pets hints need a pet at the party: in the room, waiting for a turn (turns.js keeps one pet in the room), or at the door.
+  fits: ({ scene, party }) => party().some((f) => f.members.some(isPet)) || scene.sprites.some(isPet),
   setup(ctx) {
     const { scene, sound } = ctx;
     return {

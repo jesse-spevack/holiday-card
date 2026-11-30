@@ -164,7 +164,14 @@ export class Scene {
     this.families.set(family.id, family);
   }
 
+  // The family's bubbles, names, and name tag go with it.
   removeFamily(id) {
+    for (const s of this.familySprites(id)) {
+      clearTimeout(s.bubbleTimer);
+      s.bubbleEl?.remove();
+      s.nameEl?.remove();
+    }
+    this.hideTag(id);
     this.sprites = this.sprites.filter((s) => s.familyId !== id);
     this.families.delete(id);
   }
