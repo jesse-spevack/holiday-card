@@ -41,8 +41,9 @@ No build step. The browser loads ES modules as they are.
 | File | Owns |
 |---|---|
 | `public/index.html`, `public/style.css` | Markup and the main styles |
-| `public/app.js` | The form steps, the party loop, "My family" (the panel that edits each person), and the wiring of all modules. It names no hidden extra |
-| `public/js/marker.js` | The gold arrow over the person that "My family" picks. A scene layer that follows the sprite, and the zoomed camera with it |
+| `public/app.js` | The form steps, the party loop, "My family" (the panel that edits each person), "Who's here" (the list of every family), and the wiring of all modules. It names no hidden extra |
+| `public/js/marker.js` | The gold arrow over the person that "My family" or "Who's here" picks. A scene layer that follows the sprite, and the zoomed camera with it |
+| `public/js/turns.js` | Families take turns in the room: at most `ROOM_CAP` (16) guest people, a turn every 30 to 45 scene seconds, the families that always stay, and the pet rule. A scene layer on the scene clock |
 | `public/js/api.js` | Every call to the Worker |
 | `public/js/report.js` | The page's error reports (`POST /api/log`): each failure that a guest sees, an error that nothing caught, and a call that never reaches the Worker. Demo mode sends none |
 | `public/js/us.js` | The US-only rule for a mailing address, and the host lines for it. The Worker and the scripts import it too |
@@ -201,6 +202,9 @@ The rules:
 - The glint draws on the room from the start, also on the form (`glint.js`). After the thank-you, a host speaks on their own after 20 quiet scene seconds (`idle.js`).
   A test that moves the stopped clock far sees these lines. Read them with `hc.idle()`, and wait for a line of an extra, not for any bubble.
 - A bubble lasts on the wall clock. When a test moves the stopped clock far, an old bubble stays and can block a new host line.
+- Families take turns in the room (`turns.js`). With more than 16 guest people at the party, a test that moves the clock 30 seconds or more
+  sees a family walk out. Use `hc.turns()` for the room and the queue, `hc.nextTurn()` for a turn now, and `hc.turnIn(seconds)` to move the next one.
+  `CROWD` in `harness.mjs` is a party of 30 families. The default `PARTY` is small, so the other tests see no turn.
 - Before a PR that adds or changes an e2e test, run each test file that the change touches with `E2E_SLOW=6`,
   for example `E2E_SLOW=6 node --test test/e2e/glint.test.mjs`.
   Run `E2E_SLOW=6 pnpm e2e` on all files only after a change to the scene clock, `scene.js`, `test-api.js`, or `harness.mjs`.

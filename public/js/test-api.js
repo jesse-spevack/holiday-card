@@ -170,6 +170,10 @@ export function testApi({ scene, sound, extras, found, tuckNow, glint, idle, cou
     nextTurn: () => turns.turn(),
     // Moves the next turn to `seconds` from now on the scene clock.
     turnIn: (seconds) => { turns.wait = seconds; },
+    // The camera: { x, y, scale, target: { x, y, zoom } or null }.
+    camera: () => ({ x: scene.camera.x, y: scene.camera.y, scale: scene.camera.scale, target: scene.camera.target ? { ...scene.camera.target } : null }),
+    // True while an extra covers the room (the album, the dreidel game). The turns wait then.
+    covered: () => extras.covered(),
     // The "Who's here" list: [{ id, name, here }], newest first.
     whosHere: () => turns.list(),
     // The ids of the families whose sprites are in the scene now, also the ones that walk out.
