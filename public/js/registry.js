@@ -10,11 +10,13 @@
 //   fits     optional. fits(ctx) is false when the hints make no sense for this guest now.
 //   setup    optional. setup(ctx) runs once at the start and returns the extra's runtime.
 //
-// ctx is { scene, sound, reducedMotion, found, extra, mine }:
+// ctx is { scene, sound, reducedMotion, found, extra, mine, party }:
 //   found()       records an interaction with the extra. The registry calls it on each tap of a spot, a sprite, or a look,
 //                 so an extra calls it only for a thing that happens with no tap (a car that drives past).
 //   extra(name)   the runtime of an extra earlier in the list, for example extra("lamp").dark.
 //   mine()        the families that this browser signed up.
+//   party()       every family at the party: [{ id, name, members }]. Families take turns in the room (turns.js),
+//                 so a `fits` that asks about the guests reads party(), not only the sprites in the room.
 //
 // The runtime is an object with any of these:
 //   layer               a scene layer (Scene.addLayer in scene.js).
@@ -39,9 +41,10 @@ export function hintsByHost() {
 }
 
 // found(name) records an interaction with the extra `name`. mine() is the families that this browser signed up.
-export function setupExtras({ scene, sound, reducedMotion, found, mine }) {
+// party() is every family at the party.
+export function setupExtras({ scene, sound, reducedMotion, found, mine, party = () => [] }) {
   const live = new Map();
-  const ctxOf = (e) => ({ scene, sound, reducedMotion, mine, found: () => found(e.name), extra: (name) => live.get(name) });
+  const ctxOf = (e) => ({ scene, sound, reducedMotion, mine, party, found: () => found(e.name), extra: (name) => live.get(name) });
   for (const e of EXTRAS) {
     const runtime = e.setup?.(ctxOf(e)) ?? {};
     live.set(e.name, runtime);

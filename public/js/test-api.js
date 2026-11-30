@@ -10,8 +10,9 @@ import { HOTSPOTS } from "./registry.js";
 import { GLINT } from "./glint.js";
 import { IDLE } from "./idle.js";
 import { FLOOR, WINDOW } from "./room.js";
+import { ROOM_CAP, TURNS } from "./turns.js";
 
-export function testApi({ scene, sound, extras, found, tuckNow, glint, idle, counter, lines, marker }) {
+export function testApi({ scene, sound, extras, found, tuckNow, glint, idle, counter, lines, marker, turns }) {
   // The sprites that match every field in `want`, for example { familyId: "other1", index: 0 } or { host: true, name: "Jesse" }.
   const find = (want = {}) => scene.sprites.filter((s) => Object.entries(want).every(([k, v]) => s[k] === v));
   const one = (want) => {
@@ -137,7 +138,7 @@ export function testApi({ scene, sound, extras, found, tuckNow, glint, idle, cou
       return out;
     },
     // HOTSPOTS, FLOOR, HOSTS, HOST_LINES, TAP_PX, WINDOW, GLINT, and IDLE, and the constants of the extras (DREIDELS, PLANTS, TRUCK).
-    constants: () => ({ HOTSPOTS, FLOOR, HOSTS, HOST_LINES, TAP_PX, WINDOW, GLINT, IDLE, ...fromExtras.constants() }),
+    constants: () => ({ HOTSPOTS, FLOOR, HOSTS, HOST_LINES, TAP_PX, WINDOW, GLINT, IDLE, ROOM_CAP, TURNS, ...fromExtras.constants() }),
 
     // ---- the hidden extras ----
     // The state of the room extras that have no test API of their own: { star, lampOn, lighting, menorahLit, flames, candles,
@@ -161,6 +162,18 @@ export function testApi({ scene, sound, extras, found, tuckNow, glint, idle, cou
     lineTurn: () => lines.lineTurn(),
     // Asks for the party now, as the 30-second poll does. The promise ends when the party is in the room.
     pollParty: () => lines.pollParty(),
+    // ---- the turns in the room (turns.js) ----
+    // { room, queue, leaving, people, cap, picked, nextIn, partyHasPet, roomPets }. room and queue are family ids, in order.
+    // people counts the guest people in the room. nextIn is the scene seconds to the next turn.
+    turns: () => turns.state(),
+    // One turn now, as the timer does. True when a family came in.
+    nextTurn: () => turns.turn(),
+    // Moves the next turn to `seconds` from now on the scene clock.
+    turnIn: (seconds) => { turns.wait = seconds; },
+    // The "Who's here" list: [{ id, name, here }], newest first.
+    whosHere: () => turns.list(),
+    // The ids of the families whose sprites are in the scene now, also the ones that walk out.
+    inScene: () => [...new Set(scene.sprites.filter((s) => !s.host).map((s) => s.familyId))],
     // Says a line over a sprite for `seconds` of wall time, as a guest's bubble does. An empty text takes the bubble away.
     say: (want, text, seconds = 30) => scene.say(one(want), text, seconds),
 

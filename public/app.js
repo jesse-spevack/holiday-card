@@ -15,6 +15,7 @@ import { US_LINES, usAddressProblem } from "./js/us.js";
 import { Marker } from "./js/marker.js";
 import { DEMO, demoFamily } from "./js/demo.js";
 import { report, reportFamily, reportUncaught } from "./js/report.js";
+import { Turns } from "./js/turns.js";
 
 const $ = (id) => document.getElementById(id);
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -31,7 +32,8 @@ const app = $("app");
 const dialog = $("dialog");
 // The hidden extras (public/js/extras/). found records each interaction for the family this browser signed up last.
 const found = createFound({ family: () => state.mine.at(-1) });
-const extras = setupExtras({ scene, sound, reducedMotion, found: found.mark, mine: () => state.mine });
+// party() is every family at the party, also the families that wait for a turn in the room (turns.js).
+const extras = setupExtras({ scene, sound, reducedMotion, found: found.mark, mine: () => state.mine, party: () => turns.all() });
 const night = new Night({ stage: $("stage"), reducedMotion, clock: scene });
 // The help to find the hidden extras. The glint on an extra that the guest has not found, and the counter in the corner
 // of the room, start as soon as the room shows (start), for every visitor, also while the form shows. A found extra stays
@@ -49,6 +51,14 @@ const marker = new Marker({ scene, reducedMotion });
 scene.addLayer(glint);
 scene.addLayer(idle);
 scene.addLayer(marker);
+// Families take turns in the room (turns.js). This browser's own family stays in.
+const turns = new Turns({
+  scene, reducedMotion,
+  enter: (f, { walkIn }) => addFamily(f, { walkIn, mine: !!mineById(f.id) }),
+  pinned: () => state.mine.at(-1)?.id ?? null,
+  covered: () => extras.covered(),
+});
+scene.addLayer(turns);
 const counter = new Counter({
   scene, fitting: () => extras.fitting(), has: found.has, busy,
   onAsk: () => {
@@ -220,7 +230,7 @@ function go(step) {
   if (step !== "family") marker.show(null);
   ({
     1: stepEnvelope, 2: stepHousehold, 3: stepAddress, unit: stepUnit, 4: stepConfirm, done: stepDone,
-    onfile: stepOnFile, saved: stepSaved, opening: stepOpening, invite: stepInvite, family: stepFamily,
+    onfile: stepOnFile, saved: stepSaved, opening: stepOpening, invite: stepInvite, family: stepFamily, here: stepHere,
   }[step])();
 }
 const changing = () => state.mode === "change";
@@ -446,6 +456,9 @@ async function send() {
       Object.assign(state, { invite: "", mode: "new" });
     }
     scene.renameFamily("pending", { id, name: saved.name, mine: true });
+    // The new family stays in the room, and other families leave to make space.
+    turns.signedUp(saved);
+    updateHere();
     go("done");
   } catch (err) {
     // The friend confirmed in another browser a moment ago. The link now opens the party as that family.
@@ -673,12 +686,81 @@ function newLook(saved, sprite, returnFocus) {
 // Escape in "My family" goes back one state: from a person to the family, and from the family to the party.
 // A window over the page (the look picker, the album, the dreidel game) takes its own Escape.
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && state.step === "here" && !document.querySelector('[aria-modal="true"]:not([hidden])')) {
+    e.preventDefault();
+    return closeHere();
+  }
   if (e.key !== "Escape" || state.step !== "family" || app.classList.contains("tucked")) return;
   if (document.querySelector('[aria-modal="true"]:not([hidden])')) return;
   e.preventDefault();
   if (panel.index !== null) pickCard(null);
   else closeFamily();
 });
+
+// ---------- who's here ----------
+// "Who's here" in the top bar lists every family at the party by its envelope name, newest first. A dot marks the
+// families in the room now. A tap on a name brings that family in (turns.js), and the camera and the gold arrow find it.
+// It works on the form too: the form step comes back when the list closes, with what the guest typed.
+const whosHere = $("whos-here");
+const here = { back: null, timer: null };
+const HERE_MARK_MS = 8000;
+// The fields of the steps, and where each one keeps its text.
+const TYPED = { "f-envelope": "envelope", "f-household": "household", "f-address": "addressQuery", "f-unit": "unit" };
+
+function updateHere() {
+  const n = turns.list().length;
+  whosHere.textContent = `Who's here · ${n}`;
+  whosHere.hidden = n === 0;
+  if (state.step === "here" && !app.classList.contains("tucked")) stepHere();
+}
+
+function openHere() {
+  if (state.step === "here" && !app.classList.contains("tucked")) return;
+  sound.select();
+  for (const [id, key] of Object.entries(TYPED)) if ($(id)) state[key] = $(id).value.trim();
+  here.back = { step: state.step, tucked: app.classList.contains("tucked") };
+  tuck(false);
+  go("here");
+}
+
+function stepHere() {
+  const list = turns.list();
+  const count = `${list.length} ${list.length === 1 ? "family" : "families"}`;
+  frameAs("Who's here", `${count} came to our party. Tap a name to find them.`,
+    h("ul", { class: "choices here-list", "aria-label": "Families at the party" },
+      list.map((f) => h("li", {}, h("button", {
+        type: "button", class: "choice here-name", "data-id": f.id, "aria-label": f.here ? `${f.name}, in the room now` : f.name,
+        onClick: () => pickHere(f.id),
+      }, h("span", { class: `here-dot${f.here ? " on" : ""}`, "aria-hidden": "true" }), h("span", {}, f.name))))),
+    h("p", { class: "hint here-key" }, h("span", { class: "here-dot on", "aria-hidden": "true" }), "In the room now"),
+    h("div", { class: "spacer" }),
+    h("div", { class: "actions" }, h("span", { class: "end" }, btn("Done", () => closeHere()))));
+}
+
+function closeHere({ quiet = false } = {}) {
+  if (!quiet) sound.candle();
+  const back = here.back || { tucked: true };
+  here.back = null;
+  if (back.tucked) tuckAway();
+  else go(back.step);
+}
+
+// The family walks in now, unless it is in the room. The camera moves to it, and the gold arrow points at it for a while.
+async function pickHere(id) {
+  sound.select();
+  closeHere({ quiet: true });
+  const sprites = await turns.bring(id);
+  const sprite = sprites.find((s) => s.type !== "dog" && s.type !== "cat") || sprites[0];
+  if (!sprite) return;
+  clearTimeout(here.timer);
+  scene.focus(sprite.x, sprite.y - 12, 1);
+  marker.show(sprite);
+  here.timer = setTimeout(() => {
+    if (marker.sprite !== sprite) return;
+    marker.show(null);
+    scene.focus(ROOM_W / 2, ROOM_H / 2, 0);
+  }, HERE_MARK_MS);
+}
 
 // ---------- change my address ----------
 // "Change address" in "My family" shows the address on file and lets the guest change it. The address stays in the Sheet.
@@ -826,6 +908,8 @@ async function addFamily(f, { walkIn, mine = false }) {
   return sprites;
 }
 
+// The party poll. Families take turns in the room (turns.js): a new family joins the front of the queue,
+// and a family that is gone from the party leaves.
 async function loadParty(first) {
   let families = [];
   try {
@@ -833,20 +917,13 @@ async function loadParty(first) {
   } catch {
     return;
   }
-  const seen = new Set(families.map((f) => f.id));
+  // keep bubbles fresh for everyone else's families
   for (const f of families) {
-    const mine = !!mineById(f.id);
-    if (scene.families.has(f.id)) {
-      // keep bubbles fresh for everyone else's families
-      if (!mine) scene.familySprites(f.id).forEach((s) => { s.bubble = f.bubbles?.[s.index] || ""; });
-      continue;
-    }
-    if (mine) continue;
-    await addFamily(f, { walkIn: !first });
+    if (mineById(f.id)) continue;
+    scene.familySprites(f.id).forEach((s) => { s.bubble = f.bubbles?.[s.index] || ""; });
   }
-  for (const id of [...scene.families.keys()]) {
-    if (id !== "pending" && !seen.has(id) && !mineById(id) && !first) scene.removeFamily(id);
-  }
+  await turns.sync(families, state.mine, { first });
+  updateHere();
 }
 
 // The guests' own lines. After the thank-you tucks away, each line shows once in this visit, one line at a time.
@@ -913,6 +990,8 @@ function onTap(sprite) {
   // An extra can react to a tap on a guest (a pet does). In your own family, "My family" opens on that person
   // at the same time, unless the guest is in the middle of the form. The pet's own sound plays in place of the chime.
   const pet = extras.tapSprite(sprite);
+  // A family that the guest just tapped does not leave on the next turn.
+  turns.tapped(sprite.familyId);
   const saved = mineById(sprite.familyId);
   if (saved && !inForm()) return openFamily(saved, sprite.index, { quiet: !!pet });
   const fam = scene.families.get(sprite.familyId);
@@ -935,6 +1014,7 @@ async function demoArrives() {
   sound.arrive();
   const center = scene.enter(sprites);
   scene.focus(center.x, center.y - 12, 1);
+  turns.signedUp(f);
   go("done");
 }
 
@@ -950,6 +1030,7 @@ async function start() {
   syncSound();
   soundBtn.addEventListener("click", () => { sound.toggle(); syncSound(); });
   myFamily.addEventListener("click", () => openFamily());
+  whosHere.addEventListener("click", () => openHere());
   $("demo-tag").hidden = !DEMO;
   document.addEventListener("pointerdown", () => sound.wake(), { capture: true });
   document.addEventListener("keydown", () => sound.wake(), { capture: true });
@@ -976,8 +1057,9 @@ async function start() {
   // A used invite link adds its family to this browser before the party shows.
   await invited;
   if (DEMO) await demoArrives();
-  else for (const f of state.mine) await addFamily(f, { walkIn: false, mine: true });
+  // This browser's own family is in the room from the start. The other families fill the room and take turns.
   await loadParty(true);
+  turns.start();
   // A hidden tab does not ask for the party. The next check after the guest comes back does.
   setInterval(() => { if (!document.hidden) loadParty(false); }, POLL_MS);
   setInterval(cycleBubbles, 3500);
@@ -999,6 +1081,6 @@ if (new URLSearchParams(location.search).has("test")) {
   };
   // lineTurn runs one turn of the guests' lines now, as the 3.5-second timer does. pollParty asks for the party now.
   const lines = { lineTurn: cycleBubbles, pollParty: () => loadParty(false) };
-  import("./js/test-api.js").then(({ testApi }) => { window.__hc = testApi({ scene, sound, extras, found, tuckNow, glint, idle, counter, lines, marker }); });
+  import("./js/test-api.js").then(({ testApi }) => { window.__hc = testApi({ scene, sound, extras, found, tuckNow, glint, idle, counter, lines, marker, turns }); });
 }
 start();
